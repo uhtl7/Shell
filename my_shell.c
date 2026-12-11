@@ -53,6 +53,14 @@ int main()
         pid_t pid=fork();
         if(pid==0)
         {
+          if(strcmp(args[1],">")==0)
+          {
+            char *filename=args[2];
+            args[1]=NULL;
+            int fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            dup2(fd,STDOUT_FILENO);
+            close(fd);
+          }
           execvp(args[0],args);
           perror("execvp");
           _exit(127);
