@@ -53,17 +53,34 @@ int main()
         pid_t pid=fork();
         if(pid==0)
         {
-          if(strcmp(args[1],">")==0)
-          {
-            char *filename=args[2];
-            args[1]=NULL;
-            int fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            dup2(fd,STDOUT_FILENO);
-            close(fd);
-          }
-          execvp(args[0],args);
-          perror("execvp");
-          _exit(127);
+            int i=0;
+            while(args[i]!=NULL && (strcmp(args[i],">")!=0 && strcmp(args[i],">>")!=0 && strcmp(args[i],"<")!=0))
+                i++;
+            if(args[i]!=NULL && (strcmp(args[i],">")==0 || strcmp(args[i],">>")==0 || strcmp(args[i],"<")==0))
+            {
+                char *filename=args[i+1];
+                if(filename==NULL)
+                {
+                    fprintf(stderr,"缺少文件名\n");
+                    _exit(2);
+                }
+                int fd=0;
+                if(strcmp(args[i],">")==0)
+                    fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC,0644);
+                if(strcmp(args[i],">>")==0)
+                    fd = open(filename, O_WRONLY | O_CREAT | O_APPEND,0644);
+                if(strcmp(args[i],"<")==0)
+                    fd = open(filename,O_RDONLY,0644);
+                if(strcmp(args[i],"<")==0)
+                    dup2(fd,0);
+                else
+                    dup2(fd,1);
+                close(fd);
+                args[i]=NULL;
+            }
+            execvp(args[0],args);
+            perror("execvp");
+            _exit(127);
         }
         else if(pid>0)
         {
@@ -73,7 +90,8 @@ int main()
         {
             perror("fork");
             break;
-        }
+        }    return 0;
+
     }
     free(line);
     line=NULL;
