@@ -54,29 +54,45 @@ int main()
         if(pid==0)
         {
             int i=0;
-            while(args[i]!=NULL && (strcmp(args[i],">")!=0 && strcmp(args[i],">>")!=0 && strcmp(args[i],"<")!=0))
-                i++;
-            if(args[i]!=NULL && (strcmp(args[i],">")==0 || strcmp(args[i],">>")==0 || strcmp(args[i],"<")==0))
+            while(args[i]!=NULL)
             {
-                char *filename=args[i+1];
-                if(filename==NULL)
+                if(strcmp(args[i],">")==0 || strcmp(args[i],">>")==0 || strcmp(args[i],"<")==0)
                 {
-                    fprintf(stderr,"缺少文件名\n");
-                    _exit(2);
+                    char *filename=args[i+1];
+                    if(filename==NULL)
+                    {
+                        fprintf(stderr,"缺少文件名\n");
+                        _exit(2);
+                    }
+                    int fd=0;
+                    if(strcmp(args[i],">")==0)
+                        fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC,0644);
+                    if(strcmp(args[i],">>")==0)
+                        fd = open(filename, O_WRONLY | O_CREAT | O_APPEND,0644);
+                    if(strcmp(args[i],"<")==0)
+                        fd = open(filename,O_RDONLY);
+                    if(fd==-1)
+                    {
+                        perror("open");
+                        _exit(1);
+                    }    
+                    if(strcmp(args[i],"<")==0)
+                        dup2(fd,0);
+                    else
+                        dup2(fd,1);
+                    close(fd);
+                    args[i]=NULL;
+                    int j=i;
+                    while(j+2<=count)
+                    {
+                        args[j]=args[j+2];
+                        j++;
+                    }
+                    count-=2;
+                    args[count]=NULL;
                 }
-                int fd=0;
-                if(strcmp(args[i],">")==0)
-                    fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC,0644);
-                if(strcmp(args[i],">>")==0)
-                    fd = open(filename, O_WRONLY | O_CREAT | O_APPEND,0644);
-                if(strcmp(args[i],"<")==0)
-                    fd = open(filename,O_RDONLY,0644);
-                if(strcmp(args[i],"<")==0)
-                    dup2(fd,0);
                 else
-                    dup2(fd,1);
-                close(fd);
-                args[i]=NULL;
+                    i++;
             }
             execvp(args[0],args);
             perror("execvp");
@@ -90,8 +106,7 @@ int main()
         {
             perror("fork");
             break;
-        }    return 0;
-
+        }   
     }
     free(line);
     line=NULL;
