@@ -31,66 +31,102 @@ int main()
             continue;
         args[count]=NULL;
         int pipe_pos=-1;
-        int flag=0;
+        int pipe_num=0;
+        int pipe_err=0;
         for(int i=0;i<count;i++)
         {
             if(strcmp(args[i],"|")==0)
             {
-                pipe_pos=i;
-                break;
-            }
-        }
-        char *left_args[100];
-        char *right_args[100];
-        if(pipe_pos!=-1)
-        {
-            if(pipe_pos==0 || pipe_pos==count-1)
+                if(i==0 || i==count-1)
                 {
                     fprintf(stderr,"\"|\"附近有错误\n");
-                    continue;
+                    pipe_err=1;
+                    break;
                 }
-            int l=0;
-            int r=0;
+                if(strcmp(args[i+1],"|")==0)
+                {
+                    fprintf(stderr,"\"|\"附近有错误\n");
+                    pipe_err=1;
+                    break;
+                }
+                pipe_pos=i;
+                pipe_num++;
+            }
+        }
+        if(pipe_err)
+        {
+            continue;
+        }
+        if(pipe_pos!=-1)
+        {
+            char *cmd[100][100];
+            int cmd_row=0;
+            int cmd_col=0;
             for(int i=0;i<count;i++)
             {
-                if(i<pipe_pos)
+                if(strcmp(args[i],"|")==0)
                 {
-                    left_args[l++]=args[i];
+                    cmd[cmd_row][cmd_col]=NULL;
+                    cmd_row++;
+                    cmd_col=0;
+                    continue;   
                 }
-                if(i>pipe_pos)
+                cmd[cmd_row][cmd_col]=args[i];
+                cmd_col++;
+            }
+            cmd[cmd_row][cmd_col]=NULL;
+            int fd[100][2];
+            int cmd_num=pipe_num+1;
+            for(int i=0;i<pipe_num;i++)
+            {
+                pipe(fd[i]);
+            }
+            for(int i=0;i<cmd_num;i++)
+            {
+                pid_t pid=fork();
+                if(pid==0)
                 {
-                    right_args[r++]=args[i];
+                    if(i==0)
+                    {
+                        dup2(fd[0][1],1);
+                    }
+                    else if(i<cmd_num-1)
+                    {
+                        dup2(fd[i-1][0],0);
+                        dup2(fd[i][1],1);
+                    }
+                    else if(i==cmd_num-1)
+                    {
+                        dup2(fd[pipe_num-1][0],0);
+                    }
+                    for(int j=0; j<pipe_num; j++)
+                    {
+                        close(fd[j][0]);
+                        close(fd[j][1]);
+                    }
+                    execvp(cmd[i][0],cmd);
+                    perror("execvp");
+                    _exit(127);
+                }
+                else if(pid>0)
+                {
+                    close(fd[i][0]);
+                    close(fd[i][1]);
+                    waitpid(pid,NULL,0);
                 }
             }
-            left_args[l]=NULL;
-            right_args[r]=NULL;
-            int fd[2];
-            pipe(fd);
-            close(fd[0]);
-            close(fd[1]);
-            continue; 
         }
-        pid_t pid1=fork();
-        if(pid1==0)
+        pid_t pid=fork();
+        if(pid==0)
         {
-            execvp(left_args[0],left_args);
+            execvp(args[0],args);
             perror("execvp");
             _exit(127);
         }
-        else if(pid1>0)
+        else if(pid>0)
         {
-            pid_t pid0=fork();
-            if(pid0==0)
-            {
-                execvp(right_args[0],right_args);
-                perror("execvp");
-                _exit(127);
-            }
-            else if(pid0>0)
-            {
-                waitpid(pid1,NULL,0);
-                waitpid(pid0,NULL,0);
-            }
+            waitpid(pid,NULL,0);
+        }
         else
         {
             perror("fork");
