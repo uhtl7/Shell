@@ -30,6 +30,7 @@ int main()
         if(count==0)
             continue;
         args[count]=NULL;
+
         int pipe_pos=-1;
         int pipe_num=0;
         int pipe_err=0;
@@ -77,6 +78,7 @@ int main()
             cmd[cmd_row][cmd_col]=NULL;
             int fd[100][2];
             int cmd_num=pipe_num+1;
+            int pids[100];
             for(int i=0;i<pipe_num;i++)
             {
                 pipe(fd[i]);
@@ -89,6 +91,35 @@ int main()
                     if(i==0)
                     {
                         dup2(fd[0][1],1);
+                        int j=0;
+                        while(cmd[0][j]!=NULL && strcmp(cmd[0][j],"<")!=0)
+                        {
+                            j++;
+                        }
+                        if(cmd[0][j]!=NULL)
+                        {
+                            char *filename=cmd[0][j+1]; 
+                            if(filename==NULL)
+                            {
+                                fprintf(stderr,"缺少文件名\n");
+                                _exit(2);
+                            }
+                            int input_fd=open(filename,O_RDONLY);
+                            if(input_fd==-1)
+                            {
+                                perror("open");
+                                _exit(1);
+                            }    
+                            dup2(input_fd,0);
+                            close(input_fd);
+                            int k=j;
+                            while(cmd[0][k+2]!=NULL)
+                            {
+                                cmd[0][k]=cmd[0][k+2];
+                                k++;
+                            }
+                            cmd[0][k]=NULL;
+                        }
                     }
                     else if(i<cmd_num-1)
                     {
@@ -98,24 +129,67 @@ int main()
                     else if(i==cmd_num-1)
                     {
                         dup2(fd[pipe_num-1][0],0);
+                        int j=0;
+                        while(cmd[i][j]!=NULL && strcmp(cmd[i][j],">")!=0 && strcmp(cmd[i][j],">>")!=0)
+                        {
+                            j++;
+                        } 
+                        if(cmd[i][j]!=NULL)
+                        {
+                            char *filename=cmd[i][j+1];
+                            if(filename==NULL)
+                            {
+                                fprintf(stderr,"缺少文件名\n");
+                                _exit(2);
+                            }
+                            int output_fd;
+                            if(strcmp(cmd[i][j],">")==0)
+                                output_fd=open(filename, O_WRONLY | O_CREAT | O_TRUNC,0644);
+                            if(strcmp(cmd[i][j],">>")==0)
+                                output_fd=open(filename, O_WRONLY | O_CREAT | O_APPEND,0644);
+                            if(output_fd==-1)
+                            {
+                                perror("open");
+                                _exit(1);
+                            }    
+                            dup2(output_fd,1);
+                            close(output_fd);
+                            int k=j;
+                            while(cmd[i][k+2]!=NULL)
+                            {
+                                cmd[i][k]=cmd[i][k+2];
+                                k++;
+                            }
+                            cmd[i][k]=NULL;    
+                        }
                     }
                     for(int j=0; j<pipe_num; j++)
                     {
                         close(fd[j][0]);
                         close(fd[j][1]);
                     }
-                    execvp(cmd[i][0],cmd);
+                    execvp(cmd[i][0],cmd[i]);
                     perror("execvp");
                     _exit(127);
                 }
                 else if(pid>0)
                 {
-                    close(fd[i][0]);
-                    close(fd[i][1]);
-                    waitpid(pid,NULL,0);
+                    pids[i]=pid;
                 }
             }
+            for(int j=0;j<pipe_num;j++)
+            {
+                close(fd[j][1]);
+                close(fd[j][0]);
+            }
+            for(int i=0;i<cmd_num;i++)
+            {
+                waitpid(pids[i],NULL,0);
+            }
+            continue;
         }
+
+
         pid_t pid=fork();
         if(pid==0)
         {
