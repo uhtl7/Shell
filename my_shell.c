@@ -2,9 +2,10 @@
 #include<stdlib.h>//exit()，getenv()
 #include<unistd.h>//fork(),getpid(),execvp(),_exit(),getcwd(),chdir(),
                 //dup2(),close(),pipe()
-#include<sys/wait.h>//wait(),waitpid()
+#include<sys/wait.h>//wait(),waitpid(),WNOHANG
 #include<string.h>//strtok_r
 #include<fcntl.h>//open()
+#include<signal.h>//sigaction()
 int main()
 {
     char *line=NULL;
@@ -14,6 +15,7 @@ int main()
     char cwd[4096];
     while((len=getline(&line,&cap,stdin))!=-1)
     {
+        while(waitpid(-1,NULL,WNOHANG)>0);
         if(line[len-1]=='\n')
             line[len-1]='\0'; 
         if(strcmp(line,"q")==0)
@@ -30,7 +32,13 @@ int main()
         if(count==0)
             continue;
         args[count]=NULL;
-
+        int bg=0;
+        if(strcmp(args[count-1],"&")==0)
+        {
+            bg=1;
+            args[count-1]=NULL;
+            count--;
+        }
         int pipe_pos=-1;
         int pipe_num=0;
         int pipe_err=0;
@@ -199,7 +207,8 @@ int main()
         }
         else if(pid>0)
         {
-            waitpid(pid,NULL,0);
+            if(bg==0)
+                waitpid(pid,NULL,0);    
         }
         else
         {
