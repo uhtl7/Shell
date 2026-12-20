@@ -5,9 +5,26 @@
 #include<sys/wait.h>//wait(),waitpid(),WNOHANG
 #include<string.h>//strtok_r
 #include<fcntl.h>//open()
-#include<signal.h>//sigaction()
+#include<signal.h>//sigaction(),sigprocmask(),sigemptyset()
+            //struct sigaction,signal()
+void sigchld_handler(int signum)
+{
+    while(waitpid(-1,NULL,WNOHANG)>0);
+}
 int main()
 {
+    struct sigaction sa;
+    sa.sa_handler=sigchld_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags=SA_RESTART;
+
+    signal(SIGINT,SIG_IGN);
+
+    if(sigaction(SIGCHLD,&sa,NULL)==-1)
+    {
+        perror("sigaction");
+        return 1;
+    }
     char *line=NULL;
     size_t cap=0;
     int len=0;
@@ -15,7 +32,6 @@ int main()
     char cwd[4096];
     while((len=getline(&line,&cap,stdin))!=-1)
     {
-        while(waitpid(-1,NULL,WNOHANG)>0);
         if(line[len-1]=='\n')
             line[len-1]='\0'; 
         if(strcmp(line,"q")==0)
@@ -32,14 +48,21 @@ int main()
         if(count==0)
             continue;
         args[count]=NULL;
-        int bg=0;
+
+        int background=0;
         if(strcmp(args[count-1],"&")==0)
         {
-            bg=1;
+            background=1;
             args[count-1]=NULL;
             count--;
         }
-        int pipe_pos=-1;
+
+
+        sigset_t set,oldset;
+        sigemptyset(&set);
+        sigaddset(&set,SIGCHLD);
+        sigprocmask(SIG_BLOCK,&set,&oldset); 
+            int pipe_pos=-1;      //管道
         int pipe_num=0;
         int pipe_err=0;
         for(int i=0;i<count;i++)
@@ -96,6 +119,7 @@ int main()
                 pid_t pid=fork();
                 if(pid==0)
                 {
+                    signal(SIGINT,SIG_DFL);
                     if(i==0)
                     {
                         dup2(fd[0][1],1);
@@ -196,29 +220,31 @@ int main()
             }
             continue;
         }
-
-
         pid_t pid=fork();
         if(pid==0)
         {
+            signal(SIGINT, SIG_DFL);
+            sigprocmask(SIG_SETMASK,&oldset,NULL);
             execvp(args[0],args);
             perror("execvp");
             _exit(127);
         }
         else if(pid>0)
         {
-            if(bg==0)
-                waitpid(pid,NULL,0);    
+            if(background==0)
+                waitpid(pid,NULL,0);     
+            sigprocmask(SIG_SETMASK,&oldset,NULL);               
         }
         else
         {
             perror("fork");
+            sigprocmask(SIG_SETMASK,&oldset,NULL);
             break;
         }   
     }
     free(line);
     line=NULL;
-    return 0;
+    return 0; 
 }
                 //int i=0;           // 重定向 //
                 //while(args[i]!=NULL)
@@ -282,4 +308,5 @@ int main()
         //     else
         //         perror("chdir");
         //     continue;
-        // }                                         
+        // }                  
+             
