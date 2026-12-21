@@ -34,7 +34,7 @@ int main()
     {
         if(line[len-1]=='\n')
             line[len-1]='\0'; 
-        if(strcmp(line,"q")==0)
+        if(strcmp(line,"exit")==0)
             break;
         char *args[100];
         int count=0;
@@ -57,12 +57,7 @@ int main()
             count--;
         }
 
-
-        sigset_t set,oldset;
-        sigemptyset(&set);
-        sigaddset(&set,SIGCHLD);
-        sigprocmask(SIG_BLOCK,&set,&oldset); 
-            int pipe_pos=-1;      //管道
+        int pipe_pos=-1;      //管道
         int pipe_num=0;
         int pipe_err=0;
         for(int i=0;i<count;i++)
@@ -89,6 +84,10 @@ int main()
         {
             continue;
         }
+        sigset_t set,oldset;
+        sigemptyset(&set);
+        sigaddset(&set,SIGCHLD);
+        sigprocmask(SIG_BLOCK,&set,&oldset); 
         if(pipe_pos!=-1)
         {
             char *cmd[100][100];
@@ -200,6 +199,7 @@ int main()
                         close(fd[j][0]);
                         close(fd[j][1]);
                     }
+                    sigprocmask(SIG_SETMASK,&oldset,NULL);
                     execvp(cmd[i][0],cmd[i]);
                     perror("execvp");
                     _exit(127);
@@ -207,6 +207,11 @@ int main()
                 else if(pid>0)
                 {
                     pids[i]=pid;
+                }
+                else
+                {
+                    perror("fork");
+                    break;
                 }
             }
             for(int j=0;j<pipe_num;j++)
@@ -216,8 +221,10 @@ int main()
             }
             for(int i=0;i<cmd_num;i++)
             {
-                waitpid(pids[i],NULL,0);
+                if(background==0)
+                    waitpid(pids[i],NULL,0);
             }
+            sigprocmask(SIG_SETMASK,&oldset,NULL);
             continue;
         }
         pid_t pid=fork();
