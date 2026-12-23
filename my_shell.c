@@ -1,25 +1,46 @@
 #include<stdio.h>
 #include<stdlib.h>//exit()，getenv()
 #include<unistd.h>//fork(),getpid(),execvp(),_exit(),getcwd(),chdir(),
-                //dup2(),close(),pipe()
+                //dup2(),close(),pipe(),gethostname()
 #include<sys/wait.h>//wait(),waitpid(),WNOHANG
 #include<string.h>//strtok_r
 #include<fcntl.h>//open()
 #include<signal.h>//sigaction(),sigprocmask(),sigemptyset()
             //struct sigaction,signal()
+void print()
+{
+    char user_name[256];
+    char host_name[256];
+    char cwd[4096];
+    char *home=getenv("HOME");
+    char *user=getenv("USER");
+    strcpy(user_name,user);
+    gethostname(host_name,sizeof(host_name));
+    getcwd(cwd,sizeof(cwd));
+    if(strcmp(cwd,home)==0)
+    {
+        strcpy(cwd,"~");
+    }
+    else if(strncmp(cwd,home,strlen(home))==0 && cwd[strlen(home)]=='/')
+    {
+        memmove(cwd+1,cwd+strlen(home),strlen(cwd+strlen(home))+1);
+        cwd[0]='~';
+    }
+    printf("%s@%s:%s$",user_name,host_name,cwd);
+    fflush(stdout);
+}            
 void sigchld_handler(int signum)
 {
     while(waitpid(-1,NULL,WNOHANG)>0);
 }
 int main()
 {
+    print();
     struct sigaction sa;
     sa.sa_handler=sigchld_handler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags=SA_RESTART;
-
     signal(SIGINT,SIG_IGN);
-
     if(sigaction(SIGCHLD,&sa,NULL)==-1)
     {
         perror("sigaction");
@@ -72,6 +93,17 @@ int main()
                     continue;
                 }
                 path=oldpwd;
+            }
+            char newpath[4096];
+            if(path[0]=='~')
+            {
+                if(path[1]=='\0')
+                    path=getenv("HOME");
+                else if(path[1]=='/')
+                {
+                    snprintf(newpath,sizeof(newpath),"%s%s",getenv("HOME"),path+1);
+                    path=newpath;
+                }    
             }
             if(chdir(path)==0)
                 strcpy(oldpwd,cwd);
