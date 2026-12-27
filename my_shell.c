@@ -35,6 +35,21 @@ void sigchld_handler(int signum)
 }
 int main(int argc,char*argv[])
 {
+    FILE*input=stdin;
+    if(argc>2)
+    {
+        fprintf(stderr,"参数过多\n");
+        return 1;
+    }
+    if(argc==2)
+    {
+        input=fopen(argv[1],"r");
+        if(input==NULL)
+        {
+            perror("fopen");
+            return 1;
+        }
+    }
     struct sigaction sa;
     sa.sa_handler=sigchld_handler;
     sigemptyset(&sa.sa_mask);
@@ -51,9 +66,12 @@ int main(int argc,char*argv[])
     int len=0;
     char oldpwd[4096]="";
     char cwd[4096];
-    while((len=getline(&line,&cap,stdin))!=-1)
+    while(1)
     {
-        print();
+        if(input==stdin)
+            print();
+        if((len=getline(&line,&cap,input))==-1)
+            break;
         if(line[len-1]=='\n')
             line[len-1]='\0'; 
         if(strcmp(line,"exit")==0)
@@ -378,6 +396,8 @@ int main(int argc,char*argv[])
             break;
         }   
     }
+    if(input!=stdin)
+        fclose(input);
     free(line);
     line=NULL;
     return 0;  

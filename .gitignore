@@ -3,7 +3,12 @@ test.c
 my_shell
 input.txt
 out.txt
-test.sh
+test_basic.sh
+test_cd.sh
+test_redirect.sh
+test_pipe.sh
+test_background.sh
+test_error.sh
 .vscode
 
 
