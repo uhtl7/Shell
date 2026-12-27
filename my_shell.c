@@ -26,21 +26,21 @@ void print()
         memmove(cwd+1,cwd+strlen(home),strlen(cwd+strlen(home))+1);
         cwd[0]='~';
     }
-    printf("%s@%s:%s$",user_name,host_name,cwd);
+    printf("\033[32m%s@%s\033[0m:\033[34m%s\033[0m$",user_name,host_name,cwd);
     fflush(stdout);
 }            
 void sigchld_handler(int signum)
 {
     while(waitpid(-1,NULL,WNOHANG)>0);
 }
-int main()
+int main(int argc,char*argv[])
 {
-    print();
     struct sigaction sa;
     sa.sa_handler=sigchld_handler;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags=SA_RESTART;
     signal(SIGINT,SIG_IGN);
+    signal(SIGQUIT,SIG_IGN);
     if(sigaction(SIGCHLD,&sa,NULL)==-1)
     {
         perror("sigaction");
@@ -53,6 +53,7 @@ int main()
     char cwd[4096];
     while((len=getline(&line,&cap,stdin))!=-1)
     {
+        print();
         if(line[len-1]=='\n')
             line[len-1]='\0'; 
         if(strcmp(line,"exit")==0)
@@ -69,7 +70,6 @@ int main()
         if(count==0)
             continue;
         args[count]=NULL;
-
         int background=0;
         if(strcmp(args[count-1],"&")==0)
         {
@@ -173,6 +173,7 @@ int main()
                 if(pid==0)
                 {
                     signal(SIGINT,SIG_DFL);
+                    signal(SIGQUIT,SIG_DFL);
                     if(i==0)
                     {
                         dup2(fd[0][1],1);
@@ -317,6 +318,7 @@ int main()
         if(pid==0)
         {
             signal(SIGINT, SIG_DFL);
+            signal(SIGQUIT,SIG_DFL);
             sigprocmask(SIG_SETMASK,&oldset,NULL);
             int i=0;           // 重定向 //
             while(args[i]!=NULL)
